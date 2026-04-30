@@ -3,8 +3,9 @@ from . import views
 
 urlpatterns = [
     path('', views.home, name='home'),
-    path('submit_expense/', views.submit_expense, name='submit_expense'),
-    path('submit_income/', views.submit_income, name='submit_income'),
-    path('delete_expense/<int:id>/', views.delete_expense, name='delete_expense'),
-    path('delete_income/<int:id>/', views.delete_income, name='delete_income'),
+    path('api/submit_expense/', views.SubmitExpense.as_view(), name='submit_expense'),
+    path('api/submit_income/', views.SubmitIncome.as_view(), name='submit_income'),
+    path('api/q/generalstat/', views.GeneralStat.as_view(), name="general_stat"),
+    path('api/delete_expense/<int:id>/', views.DeleteExpense.as_view(), name='delete_expense'),
+    path('api/delete_income/<int:id>/', views.DeleteIncome.as_view(), name='delete_income'),
 ]

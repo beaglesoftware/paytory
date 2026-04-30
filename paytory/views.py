@@ -1,63 +1,87 @@
 from django.shortcuts import render, redirect, get_object_or_404
-from django.http import JsonResponse, HttpResponseForbidden, HttpResponse
-from django.views.decorators.csrf import csrf_exempt
+from django.http import HttpResponseForbidden
 from django.contrib.auth.decorators import login_required
+from django.db.models import Sum, Count
 from .models import User, Token, Expense, Income, Score
 from .forms import ExpenseForm, IncomeForm
 from datetime import datetime
 from json import JSONEncoder
 import uuid
 
-@csrf_exempt
-def submit_expense(request):
-    try:
-        this_token = request.POST['token']
-        this_user = User.objects.filter(token__token=this_token).get()
-        if 'date' not in request.POST:
-            date = datetime.now()
-        else:
-            date = request.POST['date']
 
-        expense = Expense.objects.create(
-            user=this_user,
-            amount=request.POST['amount'],
-            text=request.POST['text'],
-            date=date
-        )
-    except User.DoesNotExist:
-        return JsonResponse({'status': '403 Forbidden'}, encoder=JSONEncoder)
+from .serializers import UserSerializer
+from rest_framework import permissions, viewsets, status
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from rest_framework.authentication import SessionAuthentication, BasicAuthentication
+from rest_framework.permissions import IsAuthenticated
 
-    return JsonResponse({'status': 'ok'}, encoder=JSONEncoder)
+class UserViewSet(viewsets.ModelViewSet):
+    """
+    API endpoint that allows users to be viewed or edited.
+    """
 
-@csrf_exempt
-def submit_income(request):
-    try:
-        this_token = request.POST['token']
-        this_user = User.objects.filter(token__token=this_token).get()
-        if 'date' not in request.POST:
-            date = datetime.now()
-        else:
-            date = request.POST['date']
+    queryset = User.objects.all().order_by("-date_joined")
+    serializer_class = UserSerializer
+    permission_classes = [permissions.IsAuthenticated]
 
-        income = Income.objects.create(
-            user=this_user,
-            amount=request.POST['amount'],
-            text=request.POST['text'],
-            date=date
-        )
-        return JsonResponse({'status': 'ok'}, encoder=JSONEncoder)
-    except User.DoesNotExist:
-        return JsonResponse({'status': '403 Forbidden'}, encoder=JSONEncoder)
+class SubmitExpense(APIView):
+    authentication_classes = [SessionAuthentication, BasicAuthentication]
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, *args, **kwargs):
+        try:
+            this_user = request.user
+
+            if 'date' not in request.data:
+                date = datetime.now()
+            else:
+                date = request.data['date']
+
+            expense = Expense.objects.create(
+                user=this_user,
+                amount=request.data['amount'],
+                text=request.data['text'],
+                date=date
+            )
+        except User.DoesNotExist:
+            return Response({'status': '403 Forbidden'})
+
+        return Response({'status': 'ok'})
+
+class SubmitIncome(APIView):
+    def post(self, request, *args, **kwargs):
+        try:
+            this_user = request.user
+            if 'date' not in request.data:
+                date = datetime.now()
+            else:
+                date = request.data['date']
+
+            income = Income.objects.create(
+                user=this_user,
+                amount=request.POST['amount'],
+                text=request.POST['text'],
+                date=date
+            )
+            return Response({'status': 'ok'})
+        except User.DoesNotExist:
+            return Response({'status': '403 Forbidden'})
+
+class GeneralStat(APIView):
+    def post(self, request, *args, **kwargs):
+        #TODO: should get a valid duration (from - to), if not, use 1 month
+        this_user = request.user
+        income = Income.objects.filter(user = this_user).aggregate(Count('amount'), Sum('amount'))
+        expense = Expense.objects.filter(user = this_user).aggregate(Count('amount'), Sum('amount'))
+        context = {}
+        context['expense'] = expense
+        context['income'] = income
+        return Response(context)
 
 
-@login_required
-def reset_score(request):
-    user_score = get_object_or_404(Score, user=request.user)
-    user_score.score = 0
-    user_score.save()
-    return redirect('home')
-
-
+@api_view(http_method_names=['GET'])
 def home(request):
     # Initialize empty lists
     expenses = []
@@ -95,21 +119,30 @@ def home(request):
     }
     return render(request, 'home.html', context)
 
+class DeleteExpense(APIView):
+    def get(self, request, id, *args, **kwargs):
+        expense = get_object_or_404(Expense, id=id, user=request.user)
+
+        expense.delete()
+        return redirect('home')
+
+    def delete(self, request, id, *args, **kwargs):
+        expense = get_object_or_404(Expense, id=id, user=request.user)
+
+        expense.delete()
+        return Response({
+            'status': 'ok',
+        })
+
+class DeleteIncome(APIView):
+    def get(self, request, id, *args, **kwargs):
+        income = get_object_or_404(Income, id=id, user=request.user)
+
+        income.delete()
+        return redirect('home')
+
 @login_required
-def delete_expense(request, id):
-    expense = get_object_or_404(Expense, id=id, user=request.user)
-
-    expense.delete()
-    return redirect('home')
-
-@login_required
-def delete_income(request, id):
-    income = get_object_or_404(Income, id=id, user=request.user)
-
-    income.delete()
-    return redirect('home')
-
-@login_required
+@api_view(http_method_names=['POST', 'GET'])
 def confirm_developer(request):
     if request.method == "POST":
         request.session['is_developer'] = True
@@ -117,12 +150,13 @@ def confirm_developer(request):
     return render(request, 'devoptions_enable.html')
 
 @login_required
+@api_view(http_method_names=['GET'])
 def dev_options(request):
     is_developer = request.session.get('is_developer', False)
     return render(request, 'devoptions.html', {'is_developer': is_developer})
 
 @login_required
-@login_required
+@api_view(http_method_names=['POST', 'GET'])
 def disable_developer(request):
     if request.method == "POST":
         request.session['is_developer'] = False
@@ -131,6 +165,7 @@ def disable_developer(request):
 
 
 @login_required
+@api_view(http_method_names=['GET'])
 def generate_token(request):
     if not request.session.get('is_developer'):
         return HttpResponseForbidden("You are not authorized to generate tokens.")
@@ -139,6 +174,7 @@ def generate_token(request):
     return render(request, 'show_token.html', {'token': new_token})
 
 @login_required
+@api_view(http_method_names=['GET'])
 def manage_tokens(request):
     if not request.session.get('is_developer'):
         return HttpResponseForbidden("You are not authorized to manage tokens.")
@@ -146,6 +182,7 @@ def manage_tokens(request):
     return render(request, 'manage_tokens.html', {'tokens': tokens})
 
 @login_required
+@api_view(http_method_names=['POST'])
 def revoke_token(request, token_id):
     if not request.session.get('is_developer'):
         return HttpResponseForbidden("You are not authorized to revoke tokens.")

@@ -76,7 +76,7 @@
       <td>{{ income.date|date:"Y-m-d" }}</td>
       <td>{{ income.date|time:"H:i:s" }}</td>
       <td>{{ income.amount }}</td>
-      <td><a href="{% url 'delete_income' income.id %}" onclick="return confirm('Are you sure you want to delete this income?');">Delete</a></td>
+      <td><a href="{% url 'api/delete_income' income.id %}" onclick="return confirm('Are you sure you want to delete this income?');">Delete</a></td>
   </tr>
   {% endfor %}
 </table>

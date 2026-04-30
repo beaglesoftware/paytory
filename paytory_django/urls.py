@@ -16,13 +16,26 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path, include
-from paytory.views import submit_expense, submit_income, disable_developer, dev_options, confirm_developer, generate_token, manage_tokens, revoke_token, reset_score
+from paytory.views import UserViewSet, SubmitExpense, SubmitIncome, disable_developer, dev_options, confirm_developer, generate_token, manage_tokens, revoke_token
 from django.views.generic.base import TemplateView
+from rest_framework import routers, serializers, viewsets
+from django.contrib.auth.models import User
+
+# Serializers define the API representation.
+class UserSerializer(serializers.HyperlinkedModelSerializer):
+    class Meta:
+        model = User
+        fields = ["url", "username", "email", "is_staff"]
+
+router = routers.DefaultRouter()
+router.register(r"users", UserViewSet)
 
 urlpatterns = [
+    path("api/", include(router.urls)),
+    path("api/auth/", include("rest_framework.urls", namespace="rest_framework")),
     path('admin/', admin.site.urls),
-    path('submit/expense/', submit_expense),
-    path('submit/income/', submit_income),
+    path('api/submit/expense/', SubmitExpense.as_view()),
+    path('api/submit/income/', SubmitIncome.as_view()),
     path('accounts/', include("django.contrib.auth.urls")),
     path('accounts/', include("accounts.urls")),
     path("", include('paytory.urls')),
@@ -32,5 +45,4 @@ urlpatterns = [
     path('tokens/generate/', generate_token, name='generate_token'),
     path('tokens/manage/', manage_tokens, name='manage_tokens'),
     path('tokens/revoke/<int:token_id>/', revoke_token, name='revoke_token'),
-    path('reset_score/', reset_score, name='reset_score'),
 ]
