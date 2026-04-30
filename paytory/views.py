@@ -5,7 +5,6 @@ from django.db.models import Sum, Count
 from .models import User, Token, Expense, Income, Score
 from .forms import ExpenseForm, IncomeForm
 from datetime import datetime
-from json import JSONEncoder
 import uuid
 
 
@@ -15,7 +14,6 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.authentication import SessionAuthentication, BasicAuthentication
-from rest_framework.permissions import IsAuthenticated
 
 class UserViewSet(viewsets.ModelViewSet):
     """
@@ -46,7 +44,7 @@ class SubmitExpense(APIView):
                 date=date
             )
         except User.DoesNotExist:
-            return Response({'status': '403 Forbidden'})
+            return Response({'status': '403 Forbidden'}, status=403)
 
         return Response({'status': 'ok'})
 
@@ -67,7 +65,7 @@ class SubmitIncome(APIView):
             )
             return Response({'status': 'ok'})
         except User.DoesNotExist:
-            return Response({'status': '403 Forbidden'})
+            return Response({'status': '403 Forbidden'}, status=403)
 
 class GeneralStat(APIView):
     def post(self, request, *args, **kwargs):
