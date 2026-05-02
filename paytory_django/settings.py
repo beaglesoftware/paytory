@@ -82,10 +82,24 @@ TEMPLATES = [
 ]
 
 REST_FRAMEWORK = {
-    'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework.authentication.BasicAuthentication',
-        'rest_framework.authentication.SessionAuthentication',
-    ]
+    # Define which authentication methods are available globally
+    'DEFAULT_AUTHENTICATION_CLASSES': (
+        # 2. JWT Authentication (from simplejwt)
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
+    ),
+
+    # Define default permissions
+    'DEFAULT_PERMISSION_CLASSES': (
+        'rest_framework.permissions.IsAuthenticated',
+    )
+}
+
+# Ensure your JWT settings are also configured if you use simplejwt heavily
+from datetime import timedelta
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(days=7),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=30),
+    # ... other JWT settings
 }
 
 WSGI_APPLICATION = 'paytory_django.wsgi.application'

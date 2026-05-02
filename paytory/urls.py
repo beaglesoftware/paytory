@@ -8,4 +8,5 @@ urlpatterns = [
     path('api/q/generalstat/', views.GeneralStat.as_view(), name="general_stat"),
     path('api/delete_expense/<int:id>/', views.DeleteExpense.as_view(), name='delete_expense'),
     path('api/delete_income/<int:id>/', views.DeleteIncome.as_view(), name='delete_income'),
+    path('account/signup/', views.SignUpView.as_view(), name="accounts_signup")
 ]

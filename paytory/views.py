@@ -8,12 +8,11 @@ from datetime import datetime
 import uuid
 
 
-from .serializers import UserSerializer
-from rest_framework import permissions, viewsets, status
+from .serializers import UserSerializer, SignUpSerializer
+from rest_framework import permissions, viewsets, generics
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework.authentication import SessionAuthentication, BasicAuthentication
 
 class UserViewSet(viewsets.ModelViewSet):
     """
@@ -25,7 +24,6 @@ class UserViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
 class SubmitExpense(APIView):
-    authentication_classes = [SessionAuthentication, BasicAuthentication]
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request, *args, **kwargs):
@@ -39,7 +37,7 @@ class SubmitExpense(APIView):
 
             expense = Expense.objects.create(
                 user=this_user,
-                amount=request.data['amount'],
+                amount=float(request.data['amount']),
                 text=request.data['text'],
                 date=date
             )
@@ -47,8 +45,20 @@ class SubmitExpense(APIView):
             return Response({'status': '403 Forbidden'}, status=403)
 
         return Response({'status': 'ok'})
+    
+class SignUpView(generics.CreateAPIView):
+    """
+    Handles the creation of a new user via a JSON POST request.
+    """
+
+    queryset = User.objects.all()  # Set the queryset we are creating from
+    serializer_class = SignUpSerializer
+
+    permission_classes = [permissions.AllowAny]
 
 class SubmitIncome(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
     def post(self, request, *args, **kwargs):
         try:
             this_user = request.user
@@ -59,8 +69,8 @@ class SubmitIncome(APIView):
 
             income = Income.objects.create(
                 user=this_user,
-                amount=request.POST['amount'],
-                text=request.POST['text'],
+                amount=request.data['amount'],
+                text=request.data['text'],
                 date=date
             )
             return Response({'status': 'ok'})
@@ -68,6 +78,8 @@ class SubmitIncome(APIView):
             return Response({'status': '403 Forbidden'}, status=403)
 
 class GeneralStat(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
     def post(self, request, *args, **kwargs):
         #TODO: should get a valid duration (from - to), if not, use 1 month
         this_user = request.user
@@ -94,13 +106,13 @@ def home(request):
     # Handle form submissions
     if request.method == 'POST':
         if 'submit_expense' in request.POST:
-            expense_form = ExpenseForm(request.POST)
+            expense_form = ExpenseForm(request.data)
             if expense_form.is_valid():
                 expense = expense_form.save(commit=False)
                 expense.user = request.user  # Set the user
                 expense.save()
         elif 'submit_income' in request.POST:
-            income_form = IncomeForm(request.POST)
+            income_form = IncomeForm(request.data)
             if income_form.is_valid():
                 income = income_form.save(commit=False)
                 income.user = request.user  # Set the user
@@ -118,6 +130,7 @@ def home(request):
     return render(request, 'home.html', context)
 
 class DeleteExpense(APIView):
+    permission_classes = [permissions.IsAuthenticated]
     def get(self, request, id, *args, **kwargs):
         expense = get_object_or_404(Expense, id=id, user=request.user)
 
@@ -133,6 +146,7 @@ class DeleteExpense(APIView):
         })
 
 class DeleteIncome(APIView):
+    permission_classes = [permissions.IsAuthenticated]
     def get(self, request, id, *args, **kwargs):
         income = get_object_or_404(Income, id=id, user=request.user)
 
