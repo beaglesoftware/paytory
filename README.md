@@ -9,7 +9,7 @@ Install [Python](https://python.org/) and [Git](https://git-scm.com)
 
 Run these commands:
 ```
-git clone https://github.com/MaArasteh/paytory.git
+git clone https://github.com/beaglesoftware/paytory.git
 cd paytory/
 ```
 On Mac and Linux:
